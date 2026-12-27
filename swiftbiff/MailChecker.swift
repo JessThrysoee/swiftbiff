@@ -37,7 +37,7 @@ final class MailChecker {
     private var accessToken: AccessToken?
     private var polling: Task<Void, Never>?
     private var recheck: Task<Void, Never>?
-    private var isChecking = false
+    private var running: Task<Void, Never>?
     private var isUserInitiated = false
     private var failedChecks = 0
     private var session = 0
@@ -59,18 +59,24 @@ final class MailChecker {
     }
 
     func check(userInitiated: Bool = false) async {
-        // Check Now during a background check joins it instead of starting another.
         if userInitiated {
             isUserInitiated = true
         }
-        guard !isChecking else { return }
-        isChecking = true
-        defer {
-            isChecking = false
-            isUserInitiated = false
-        }
+        // Check Now during a background check joins it instead of starting another.
+        // The check has its own task, so restarting the polling does not cancel it.
+        let task = running ?? Task { await runCheck() }
+        running = task
+        await task.value
+    }
 
+    private func runCheck() async {
         let session = session
+        defer {
+            if session == self.session {
+                running = nil
+                isUserInitiated = false
+            }
+        }
         do {
             guard let client = try oauthClient(), let refreshToken = try Keychain.string(for: .refreshToken) else {
                 clearState()
@@ -91,7 +97,7 @@ final class MailChecker {
             failedChecks = 0
             lastCheck = .now
         } catch {
-            guard !Task.isCancelled, session == self.session else { return }
+            guard session == self.session else { return }
             if error as? OAuthError == .invalidGrant {
                 logger.notice("Refresh token was rejected, signing out")
                 Keychain.delete(.refreshToken)
@@ -208,6 +214,9 @@ final class MailChecker {
         polling = nil
         recheck?.cancel()
         recheck = nil
+        running?.cancel()
+        running = nil
+        isUserInitiated = false
         accessToken = nil
         failedChecks = 0
         sessionExpired = false
