@@ -21,5 +21,6 @@ SWIFT_ACTIVE_COMPILATION_CONDITIONS[config=Debug] = DEBUG
 DEBUG_INFORMATION_FORMAT[config=Debug] = dwarf
 SWIFT_COMPILATION_MODE[config=Release] = wholemodule
 DEBUG_INFORMATION_FORMAT[config=Release] = dwarf-with-dsym
+CODE_SIGN_INJECT_BASE_ENTITLEMENTS[config=Release] = NO
 
 #include? "Local.xcconfig"
