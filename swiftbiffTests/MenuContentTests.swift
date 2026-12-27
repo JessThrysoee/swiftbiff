@@ -18,6 +18,14 @@ struct MenuContentTests {
         #expect(!menuTitle(for: thread).hasSuffix("…"))
     }
 
+    @Test func summarizesTheList() {
+        #expect(summaryRow(unreadCount: 0, listedCount: 0) == "No unread mail")
+        #expect(summaryRow(unreadCount: 1, listedCount: 0) == "1 unread")
+        #expect(summaryRow(unreadCount: 17, listedCount: 15) == "…and 2 more")
+        #expect(summaryRow(unreadCount: 3, listedCount: 3) == nil)
+        #expect(summaryRow(unreadCount: 0, listedCount: 1) == nil)
+    }
+
     @Test func showsPlaceholderForEmptySubject() {
         #expect(menuTitle(for: UnreadThread(id: "t", sender: "Jane Doe", subject: "")) == "Jane Doe - (no subject)")
     }

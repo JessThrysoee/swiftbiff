@@ -23,14 +23,11 @@ struct MenuContent: View {
             Button("Sign In…", action: showSettings)
         } else if let unreadCount = checker.unreadCount {
             Divider()
-            if checker.threads.isEmpty {
-                Text("No unread mail")
-            }
             ForEach(checker.threads) { thread in
                 Button(menuTitle(for: thread)) { checker.openThread(thread) }
             }
-            if unreadCount > checker.threads.count {
-                Text("…and \(unreadCount - checker.threads.count) more", comment: "Menu row after the listed conversations, N not shown")
+            if let row = summaryRow(unreadCount: unreadCount, listedCount: checker.threads.count) {
+                Text(row)
             }
         }
 
@@ -76,6 +73,22 @@ func menuTitle(for thread: UnreadThread, maxLength: Int = 60) -> String {
     return title.prefix(maxLength - 1).trimmingCharacters(in: .whitespaces) + "…"
 }
 
+// Gmail reports the count and the list separately, so they can disagree for a moment.
+func summaryRow(unreadCount: Int, listedCount: Int) -> String? {
+    if listedCount == 0 {
+        return unreadCount == 0 ? String(localized: "No unread mail") : unreadTitle(unreadCount)
+    }
+    guard unreadCount > listedCount else { return nil }
+    return String(
+        localized: "…and \(unreadCount - listedCount) more",
+        comment: "Menu row after the listed conversations, N not shown"
+    )
+}
+
+private func unreadTitle(_ count: Int) -> String {
+    String(localized: "\(count) unread", comment: "Menu bar accessibility label and menu row, N unread conversations")
+}
+
 struct MenuBarLabel: View {
     let checker: MailChecker
 
@@ -108,7 +121,7 @@ struct MenuBarLabel: View {
         case (.ok, 0):
             String(localized: "No unread mail")
         case (.ok, let count?):
-            String(localized: "\(count) unread", comment: "Menu bar accessibility label, N unread conversations")
+            unreadTitle(count)
         case (.failed, nil):
             String(localized: "SwiftBiff, last check failed")
         case (.failed, let count?):

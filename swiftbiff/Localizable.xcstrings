@@ -39,7 +39,7 @@
       }
     },
     "%lld unread" : {
-      "comment" : "Menu bar accessibility label, N unread conversations",
+      "comment" : "Menu bar accessibility label and menu row, N unread conversations",
       "localizations" : {
         "en" : {
           "variations" : {
