@@ -51,13 +51,22 @@ struct GmailClient: Sendable {
         let ids = try await unreadThreadIDs(limit: limit)
         return try await withThrowingTaskGroup(of: (Int, UnreadThread?).self) { group in
             for (index, id) in ids.enumerated() {
-                group.addTask { (index, try await thread(id: id).unreadThread) }
+                group.addTask { (index, try await unreadThread(id: id)) }
             }
             var threads = [UnreadThread?](repeating: nil, count: ids.count)
             for try await (index, thread) in group {
                 threads[index] = thread
             }
             return threads.compactMap { $0 }
+        }
+    }
+
+    private func unreadThread(id: String) async throws -> UnreadThread? {
+        do {
+            return try await thread(id: id).unreadThread
+        } catch GmailError.http(404) {
+            // The thread was deleted after it was listed.
+            return nil
         }
     }
 
