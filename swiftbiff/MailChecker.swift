@@ -142,12 +142,7 @@ final class MailChecker {
     }
 
     private func openGmail(fragment: String) {
-        var components = URLComponents(string: "https://mail.google.com/mail/")!
-        if let email {
-            components.queryItems = [URLQueryItem(name: "authuser", value: email)]
-        }
-        components.fragment = fragment
-        if let url = components.url {
+        if let url = gmailWebURL(fragment: fragment, email: email) {
             NSWorkspace.shared.open(url)
         }
         // The user is probably reading the mail now, so do not show it as unread for a whole interval.
