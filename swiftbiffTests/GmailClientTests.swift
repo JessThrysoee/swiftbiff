@@ -33,6 +33,7 @@ struct GmailClientTests {
             }
             """)
         #expect(list.threads?.map(\.id) == ["18f1", "18e7"])
+        #expect(list.threads?.map(\.historyId) == ["991", "985"])
     }
 
     @Test func decodesEmptyThreadList() throws {
@@ -61,7 +62,7 @@ struct GmailClientTests {
               ]
             }
             """)
-        #expect(thread.unreadThread == UnreadThread(id: "18f1", sender: "Jane Doe", subject: "Q3 budget review"))
+        #expect(thread.unreadThread(historyId: "991") == UnreadThread(id: "18f1", historyId: "991", sender: "Jane Doe", subject: "Q3 budget review"))
     }
 
     @Test func picksNewestUnreadMessage() {
@@ -70,7 +71,7 @@ struct GmailClientTests {
             message(subject: "Second", labels: ["INBOX", "UNREAD"]),
             message(subject: "My reply", labels: ["SENT"]),
         ])
-        #expect(thread.unreadThread?.subject == "Second")
+        #expect(thread.unreadThread(historyId: "991")?.subject == "Second")
     }
 
     @Test func fallsBackToNewestMessage() {
@@ -78,7 +79,7 @@ struct GmailClientTests {
             message(subject: "First", labels: ["INBOX"]),
             message(subject: "Second", labels: nil),
         ])
-        #expect(thread.unreadThread?.subject == "Second")
+        #expect(thread.unreadThread(historyId: "991")?.subject == "Second")
     }
 
     @Test func parsesSenderName() {

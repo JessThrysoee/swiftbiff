@@ -3,6 +3,7 @@ import os
 
 struct UnreadThread: Identifiable, Equatable, Sendable {
     let id: String
+    let historyId: String?
     let sender: String
     let subject: String
 }
@@ -30,13 +31,13 @@ struct GmailClient: Sendable {
         return label.threadsUnread
     }
 
-    func unreadThreadIDs(limit: Int) async throws -> [String] {
+    func unreadThreadEntries(limit: Int) async throws -> [ThreadList.Entry] {
         let list: ThreadList = try await get("threads", query: [
             URLQueryItem(name: "labelIds", value: "INBOX"),
             URLQueryItem(name: "labelIds", value: "UNREAD"),
             URLQueryItem(name: "maxResults", value: String(limit)),
         ])
-        return list.threads?.map(\.id) ?? []
+        return list.threads ?? []
     }
 
     func thread(id: String) async throws -> GmailThread {
@@ -47,13 +48,13 @@ struct GmailClient: Sendable {
         ])
     }
 
-    func unreadThreads(limit: Int = 15) async throws -> [UnreadThread] {
-        let ids = try await unreadThreadIDs(limit: limit)
+    func unreadThreads(reusing known: [UnreadThread] = [], limit: Int = 15) async throws -> [UnreadThread] {
+        let entries = try await unreadThreadEntries(limit: limit)
         return try await withThrowingTaskGroup(of: (Int, UnreadThread?).self) { group in
-            for (index, id) in ids.enumerated() {
-                group.addTask { (index, try await unreadThread(id: id)) }
+            for (index, entry) in entries.enumerated() {
+                group.addTask { (index, try await unreadThread(for: entry, reusing: known)) }
             }
-            var threads = [UnreadThread?](repeating: nil, count: ids.count)
+            var threads = [UnreadThread?](repeating: nil, count: entries.count)
             for try await (index, thread) in group {
                 threads[index] = thread
             }
@@ -61,9 +62,14 @@ struct GmailClient: Sendable {
         }
     }
 
-    private func unreadThread(id: String) async throws -> UnreadThread? {
+    private func unreadThread(for entry: ThreadList.Entry, reusing known: [UnreadThread]) async throws -> UnreadThread? {
+        // Gmail changes the history ID whenever the thread changes.
+        if let historyId = entry.historyId,
+           let match = known.first(where: { $0.id == entry.id && $0.historyId == historyId }) {
+            return match
+        }
         do {
-            return try await thread(id: id).unreadThread
+            return try await thread(id: entry.id).unreadThread(historyId: entry.historyId)
         } catch GmailError.http(404) {
             // The thread was deleted after it was listed.
             return nil
@@ -99,6 +105,7 @@ struct GmailLabel: Decodable {
 struct ThreadList: Decodable {
     struct Entry: Decodable {
         let id: String
+        let historyId: String?
     }
 
     let threads: [Entry]?
@@ -127,11 +134,12 @@ struct GmailThread: Decodable {
     let messages: [Message]
 
     // Gmail lists the messages of a thread oldest first.
-    var unreadThread: UnreadThread? {
+    func unreadThread(historyId: String?) -> UnreadThread? {
         let unread = messages.last { $0.labelIds?.contains("UNREAD") == true }
         guard let message = unread ?? messages.last else { return nil }
         return UnreadThread(
             id: id,
+            historyId: historyId,
             sender: senderName(fromHeader: message.header("From") ?? ""),
             subject: message.header("Subject") ?? ""
         )

@@ -189,7 +189,7 @@ final class MailChecker {
     private func fetchMail(client: OAuthClient, refreshToken: String) async throws -> Mail {
         let gmail = GmailClient(accessToken: try await validAccessToken(client: client, refreshToken: refreshToken))
         async let count = gmail.unreadCount()
-        async let threads = gmail.unreadThreads()
+        async let threads = gmail.unreadThreads(reusing: self.threads)
         var address = email
         if address == nil {
             address = try await gmail.emailAddress()
