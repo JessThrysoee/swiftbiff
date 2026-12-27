@@ -31,8 +31,8 @@ final class MailChecker {
         }
     }
 
-    var savedClientID: String { Keychain.string(for: .clientID) ?? "" }
-    var savedClientSecret: String { Keychain.string(for: .clientSecret) ?? "" }
+    var savedClientID: String { (try? Keychain.string(for: .clientID)) ?? "" }
+    var savedClientSecret: String { (try? Keychain.string(for: .clientSecret)) ?? "" }
 
     private var accessToken: AccessToken?
     private var polling: Task<Void, Never>?
@@ -40,6 +40,7 @@ final class MailChecker {
     private var isChecking = false
     private var isUserInitiated = false
     private var failedChecks = 0
+    private var session = 0
 
     init() {
         let interval = UserDefaults.standard.integer(forKey: "checkInterval")
@@ -47,10 +48,14 @@ final class MailChecker {
         email = UserDefaults.standard.string(forKey: "email")
         // The unit tests run inside the app and must not use the real account.
         guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
-        if Keychain.string(for: .refreshToken) != nil {
-            status = .ok
-            startPolling()
+        do {
+            guard try Keychain.string(for: .refreshToken) != nil else { return }
+        } catch {
+            // The keychain may only be locked, so let the checks try again.
+            logger.error("Reading the refresh token failed: \(error)")
         }
+        status = .ok
+        startPolling()
     }
 
     func check(userInitiated: Bool = false) async {
@@ -64,20 +69,21 @@ final class MailChecker {
             isChecking = false
             isUserInitiated = false
         }
-        guard let client = oauthClient(), let refreshToken = Keychain.string(for: .refreshToken) else {
-            clearState()
-            return
-        }
 
+        let session = session
         do {
+            guard let client = try oauthClient(), let refreshToken = try Keychain.string(for: .refreshToken) else {
+                clearState()
+                return
+            }
             let mail: Mail
             do {
                 mail = try await fetchMail(client: client, refreshToken: refreshToken)
-            } catch GmailError.unauthorized {
+            } catch GmailError.unauthorized where session == self.session {
                 accessToken = nil
                 mail = try await fetchMail(client: client, refreshToken: refreshToken)
             }
-            guard isSignedIn(with: refreshToken) else { return }
+            guard session == self.session else { return }
             unreadCount = mail.unreadCount
             threads = mail.threads
             email = mail.email
@@ -85,7 +91,7 @@ final class MailChecker {
             failedChecks = 0
             lastCheck = .now
         } catch {
-            guard !Task.isCancelled, isSignedIn(with: refreshToken) else { return }
+            guard !Task.isCancelled, session == self.session else { return }
             if error as? OAuthError == .invalidGrant {
                 logger.notice("Refresh token was rejected, signing out")
                 Keychain.delete(.refreshToken)
@@ -120,7 +126,7 @@ final class MailChecker {
     }
 
     func signOut() {
-        if let client = oauthClient(), let refreshToken = Keychain.string(for: .refreshToken) {
+        if let client = try? oauthClient(), let refreshToken = try? Keychain.string(for: .refreshToken) {
             Task { await client.revoke(refreshToken) }
         }
         Keychain.delete(.refreshToken)
@@ -186,24 +192,23 @@ final class MailChecker {
         if let accessToken, accessToken.expiresAt > .now.addingTimeInterval(60) {
             return accessToken.value
         }
+        let session = session
         let token = try await client.refresh(refreshToken)
+        guard session == self.session else { throw CancellationError() }
         accessToken = token
         return token.value
     }
 
-    // A check that was running while the user signed out must not bring the old state back.
-    private func isSignedIn(with refreshToken: String) -> Bool {
-        Keychain.string(for: .refreshToken) == refreshToken
-    }
-
-    private func oauthClient() -> OAuthClient? {
-        guard let id = Keychain.string(for: .clientID), let secret = Keychain.string(for: .clientSecret) else {
+    private func oauthClient() throws -> OAuthClient? {
+        guard let id = try Keychain.string(for: .clientID), let secret = try Keychain.string(for: .clientSecret) else {
             return nil
         }
         return OAuthClient(clientID: id, clientSecret: secret)
     }
 
     private func clearState() {
+        // A check that is still running must not bring the old state back.
+        session += 1
         polling?.cancel()
         polling = nil
         recheck?.cancel()

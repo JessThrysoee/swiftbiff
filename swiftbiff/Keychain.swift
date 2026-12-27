@@ -1,7 +1,7 @@
 import Foundation
 import Security
 
-struct KeychainError: Error {
+struct KeychainError: Error, Equatable {
     let status: OSStatus
 }
 
@@ -14,16 +14,22 @@ enum Keychain {
 
     private static let service = "dk.thrysoee.swiftbiff"
 
-    static func string(for key: Key) -> String? {
+    static func string(for key: Key) throws -> String? {
         var query = baseQuery(for: key)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
 
         var result: AnyObject?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
-              let data = result as? Data
-        else { return nil }
-        return String(decoding: data, as: UTF8.self)
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        return try string(from: result as? Data, status: status)
+    }
+
+    static func string(from data: Data?, status: OSStatus) throws -> String? {
+        switch status {
+        case errSecSuccess: data.map { String(decoding: $0, as: UTF8.self) }
+        case errSecItemNotFound: nil
+        default: throw KeychainError(status: status)
+        }
     }
 
     static func set(_ value: String, for key: Key) throws {
