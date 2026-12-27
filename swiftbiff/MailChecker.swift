@@ -45,6 +45,8 @@ final class MailChecker {
         let interval = UserDefaults.standard.integer(forKey: "checkInterval")
         self.interval = Self.intervals.contains(interval) ? interval : 5
         email = UserDefaults.standard.string(forKey: "email")
+        // The unit tests run inside the app and must not use the real account.
+        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
         if Keychain.string(for: .refreshToken) != nil {
             status = .ok
             startPolling()
