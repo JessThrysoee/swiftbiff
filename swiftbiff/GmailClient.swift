@@ -16,6 +16,7 @@ private let logger = Logger(subsystem: "dk.thrysoee.swiftbiff", category: "gmail
 
 struct GmailClient: Sendable {
     let accessToken: String
+    var session = URLSession.uncached
 
     private static let baseURL = URL(string: "https://gmail.googleapis.com/gmail/v1/users/me")!
 
@@ -64,7 +65,7 @@ struct GmailClient: Sendable {
         var request = URLRequest(url: Self.baseURL.appending(path: path).appending(queryItems: query))
         request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await session.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         switch status {
         case 200..<300:

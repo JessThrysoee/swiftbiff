@@ -49,7 +49,7 @@ struct OAuthTests {
     @Test func loopbackListenerReceivesCallback() async throws {
         let (code, redirectURI) = try await receiveCallback(state: "xyz", timeout: .seconds(10)) { redirectURI in
             let url = URL(string: "\(redirectURI)/?state=xyz&code=4%2F0Abc")!
-            let page = try? await URLSession.shared.data(from: url).0
+            let page = try? await URLSession.uncached.data(from: url).0
             #expect(String(decoding: page ?? Data(), as: UTF8.self).contains("You can close this tab"))
         }
         #expect(code == "4/0Abc")
@@ -59,7 +59,7 @@ struct OAuthTests {
     @Test func loopbackListenerIgnoresWrongState() async throws {
         let (code, _) = try await receiveCallback(state: "xyz", timeout: .seconds(10)) { redirectURI in
             for query in ["state=evil&code=bad", "state=xyz&code=good"] {
-                _ = try? await URLSession.shared.data(from: URL(string: "\(redirectURI)/?\(query)")!)
+                _ = try? await URLSession.uncached.data(from: URL(string: "\(redirectURI)/?\(query)")!)
             }
         }
         #expect(code == "good")

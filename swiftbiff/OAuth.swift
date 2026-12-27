@@ -67,7 +67,7 @@ struct OAuthClient: Sendable {
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         request.httpBody = formEncoded(["token": token])
-        _ = try? await URLSession.shared.data(for: request)
+        _ = try? await URLSession.uncached.data(for: request)
     }
 
     private func requestToken(_ parameters: [String: String]) async throws -> (accessToken: AccessToken, refreshToken: String?) {
@@ -76,7 +76,7 @@ struct OAuthClient: Sendable {
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         request.httpBody = formEncoded(parameters)
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await URLSession.uncached.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
             logger.error("Token request failed with status \(status)")
