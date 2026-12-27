@@ -37,19 +37,18 @@ You need Xcode 27 and an Apple ID signed in to Xcode. The free Personal Team is 
    DEVELOPMENT_TEAM = ABCDE12345
    ```
 
-2. Build and test.
+2. Run the tests.
 
    ```sh
    xcodebuild -project swiftbiff.xcodeproj -scheme swiftbiff -destination 'platform=macOS' -allowProvisioningUpdates test
-   xcodebuild -project swiftbiff.xcodeproj -scheme swiftbiff -configuration Release -derivedDataPath build -allowProvisioningUpdates build
    ```
 
    The first build with `-allowProvisioningUpdates` creates an Apple Development certificate for your team.
 
-3. Copy the app to `/Applications`.
+3. Build the app, copy it to `/Applications` and start it. This quits SwiftBiff first if it is running.
 
    ```sh
-   cp -R build/Build/Products/Release/SwiftBiff.app /Applications/
+   make install
    ```
 
 ## License
