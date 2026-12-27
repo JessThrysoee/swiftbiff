@@ -1,6 +1,32 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "…and %lld more" : {
+      "comment" : "Menu row after the listed conversations, N not shown",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "…and %lld more"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "…and %lld more"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "(no subject)" : {
+      "comment" : "Menu row subject when the mail has none"
+    },
     "%@ - %@" : {
       "comment" : "A menu row: the sender, then the subject",
       "localizations" : {
@@ -58,9 +84,6 @@
         }
       }
     },
-    "(no subject)" : {
-      "comment" : "Menu row subject when the mail has none"
-    },
     "Access was not granted." : {
 
     },
@@ -73,11 +96,11 @@
     "Cancel" : {
 
     },
-    "Check Now" : {
-
-    },
     "Check every" : {
       "comment" : "Settings label in front of the interval picker"
+    },
+    "Check Now" : {
+
     },
     "Client ID" : {
 
@@ -112,13 +135,13 @@
     "Not signed in" : {
 
     },
+    "Open at login" : {
+
+    },
     "Open Inbox" : {
 
     },
     "Open System Settings" : {
-
-    },
-    "Open at login" : {
 
     },
     "Paste from Google Cloud" : {
@@ -162,29 +185,6 @@
     },
     "Waiting for the browser…" : {
 
-    },
-    "…and %lld more" : {
-      "comment" : "Menu row after the listed conversations, N not shown",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "…and %lld more"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "…and %lld more"
-                }
-              }
-            }
-          }
-        }
-      }
     }
   },
   "version" : "1.0"
