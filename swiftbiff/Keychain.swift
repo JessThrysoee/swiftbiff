@@ -44,8 +44,9 @@ enum Keychain {
         guard status == errSecSuccess else { throw KeychainError(status: status) }
     }
 
-    static func delete(_ key: Key) {
-        SecItemDelete(baseQuery(for: key) as CFDictionary)
+    static func delete(_ key: Key) throws {
+        let status = SecItemDelete(baseQuery(for: key) as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else { throw KeychainError(status: status) }
     }
 
     private static func baseQuery(for key: Key) -> [String: Any] {

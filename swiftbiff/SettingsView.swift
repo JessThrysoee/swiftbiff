@@ -61,7 +61,7 @@ struct SettingsView: View {
             if checker.status != .signedOut {
                 Text(checker.email ?? String(localized: "Signed in", comment: "Account row while the email address is still loading"))
                     .textSelection(.enabled)
-                Button("Sign Out") { checker.signOut() }
+                Button("Sign Out") { Task { await checker.signOut() } }
             } else if signInTask != nil {
                 Text("Waiting for the browser…")
                 Button("Cancel") { signInTask?.cancel() }
@@ -75,6 +75,14 @@ struct SettingsView: View {
         if let signedOutMessage {
             Text(signedOutMessage)
                 .foregroundStyle(.red)
+        }
+        if checker.status == .signedOut && checker.revokeFailed {
+            HStack {
+                Text("Could not revoke access at Google. Remove it in your Google Account.")
+                    .foregroundStyle(.red)
+                Spacer()
+                Link("Open Google Account", destination: URL(string: "https://myaccount.google.com/permissions")!)
+            }
         }
     }
 

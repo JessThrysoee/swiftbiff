@@ -20,6 +20,7 @@ final class MailChecker {
     private(set) var threads: [UnreadThread] = []
     private(set) var lastCheck: Date?
     private(set) var sessionExpired = false
+    private(set) var revokeFailed = false
     private(set) var email: String? {
         didSet { UserDefaults.standard.set(email, forKey: "email") }
     }
@@ -100,7 +101,7 @@ final class MailChecker {
             guard session == self.session else { return }
             if error as? OAuthError == .invalidGrant {
                 logger.notice("Refresh token was rejected, signing out")
-                Keychain.delete(.refreshToken)
+                deleteRefreshToken()
                 clearState()
                 sessionExpired = true
                 return
@@ -127,16 +128,23 @@ final class MailChecker {
         try Keychain.set(tokens.refreshToken, for: .refreshToken)
         accessToken = tokens.accessToken
         sessionExpired = false
+        revokeFailed = false
         status = .ok
         startPolling()
     }
 
-    func signOut() {
-        if let client = try? oauthClient(), let refreshToken = try? Keychain.string(for: .refreshToken) {
-            Task { await client.revoke(refreshToken) }
-        }
-        Keychain.delete(.refreshToken)
+    func signOut() async {
+        let refreshToken = Result { try Keychain.string(for: .refreshToken) }
+        deleteRefreshToken()
         clearState()
+        do {
+            if let refreshToken = try refreshToken.get() {
+                try await OAuthClient.revoke(refreshToken)
+            }
+        } catch {
+            logger.error("Revoking access failed: \(error)")
+            revokeFailed = true
+        }
     }
 
     func openInbox() {
@@ -207,6 +215,14 @@ final class MailChecker {
         return OAuthClient(clientID: id, clientSecret: secret)
     }
 
+    private func deleteRefreshToken() {
+        do {
+            try Keychain.delete(.refreshToken)
+        } catch {
+            logger.error("Deleting the refresh token failed: \(error)")
+        }
+    }
+
     private func clearState() {
         // A check that is still running must not bring the old state back.
         session += 1
@@ -220,6 +236,7 @@ final class MailChecker {
         accessToken = nil
         failedChecks = 0
         sessionExpired = false
+        revokeFailed = false
         status = .signedOut
         unreadCount = nil
         threads = []

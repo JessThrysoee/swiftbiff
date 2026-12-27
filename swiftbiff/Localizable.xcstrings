@@ -108,6 +108,9 @@
     "Client Secret" : {
 
     },
+    "Could not revoke access at Google. Remove it in your Google Account." : {
+
+    },
     "Google did not return a refresh token." : {
 
     },
@@ -136,6 +139,9 @@
 
     },
     "Open at login" : {
+
+    },
+    "Open Google Account" : {
 
     },
     "Open Inbox" : {

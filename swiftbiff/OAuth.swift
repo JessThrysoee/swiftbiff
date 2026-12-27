@@ -62,12 +62,15 @@ struct OAuthClient: Sendable {
         ]).accessToken
     }
 
-    func revoke(_ token: String) async {
+    static func revoke(_ token: String) async throws {
         var request = URLRequest(url: URL(string: "https://oauth2.googleapis.com/revoke")!)
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         request.httpBody = formEncoded(["token": token])
-        _ = try? await URLSession.uncached.data(for: request)
+
+        let (data, response) = try await URLSession.uncached.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard isRevoked(status: status, body: data) else { throw OAuthError.http(status) }
     }
 
     private func requestToken(_ parameters: [String: String]) async throws -> (accessToken: AccessToken, refreshToken: String?) {
@@ -97,9 +100,17 @@ private struct TokenResponse: Decodable {
 }
 
 func tokenError(status: Int, body: Data) -> OAuthError {
+    errorCode(in: body) == "invalid_grant" ? .invalidGrant : .http(status)
+}
+
+// Google answers invalid_token when the token has already expired or been revoked.
+func isRevoked(status: Int, body: Data) -> Bool {
+    (200..<300).contains(status) || errorCode(in: body) == "invalid_token"
+}
+
+private func errorCode(in body: Data) -> String? {
     struct ErrorResponse: Decodable { let error: String }
-    let response = try? JSONDecoder().decode(ErrorResponse.self, from: body)
-    return response?.error == "invalid_grant" ? .invalidGrant : .http(status)
+    return try? JSONDecoder().decode(ErrorResponse.self, from: body).error
 }
 
 func randomToken() -> String {

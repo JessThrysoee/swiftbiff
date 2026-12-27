@@ -80,4 +80,12 @@ struct OAuthTests {
         let body = Data(#"{"error": "invalid_client"}"#.utf8)
         #expect(tokenError(status: 401, body: body) == .http(401))
     }
+
+    @Test func deadTokenCountsAsRevoked() {
+        let body = Data(#"{"error": "invalid_token", "error_description": "Token expired or revoked"}"#.utf8)
+        #expect(isRevoked(status: 200, body: Data("{}".utf8)))
+        #expect(isRevoked(status: 400, body: body))
+        #expect(!isRevoked(status: 400, body: Data(#"{"error": "invalid_request"}"#.utf8)))
+        #expect(!isRevoked(status: 503, body: Data()))
+    }
 }
